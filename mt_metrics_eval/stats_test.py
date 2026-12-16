@@ -96,7 +96,19 @@ class CorrelationTest(unittest.TestCase):
 
   def testPairwiseConfidenceError(self):
     corr = stats.Correlation(2, [1, 2, 3, 2, 3, 4], [2, 2, 4, 1, 3, 5])
-    self.assertAlmostEqual(corr.PairwiseConfidenceError()[0], 0.872, places=3)
+    # Average the forward (0.872) and reverse (0.617) scores.
+    self.assertAlmostEqual(corr.PairwiseConfidenceError()[0], 0.7445)
+
+  def testPairwiseConfidenceErrorIsIndependentOfSystemOrder(self):
+    gold = np.array([[1, 0], [0, 0]])
+    metric = np.array([[1, 1], [0, 0]])
+    for order in ([0, 1], [1, 0]):
+      with self.subTest(order=order):
+        score, = stats.PairwiseConfidenceError(
+            gold[order].ravel(), metric[order].ravel(), num_sys=2
+        )
+        # The two directions give 1-PCE scores of 0.758 and 1.000.
+        self.assertAlmostEqual(score, 0.879)
 
 
 class AverageCorrelationTest(unittest.TestCase):
