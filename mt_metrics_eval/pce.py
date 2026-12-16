@@ -17,7 +17,8 @@
 import numpy as np
 
 
-def compute_pairwise_p_values(seg_scores, num_permutations=1000, seed: int = 4):
+def compute_pairwise_p_values(seg_scores, num_permutations=1000, seed: int = 4,
+                              *, both_directions=False):
     """
     Author: Brian Thompson
     Date: June 2024
@@ -92,6 +93,7 @@ def compute_pairwise_p_values(seg_scores, num_permutations=1000, seed: int = 4):
     :param seg_scores: segment-level scores, with shape (num_systems, num_segments)
     :param num_permutations: Number of permutations for permutation test
     :param seed: The random seed
+    :param both_directions: Also populate the lower triangle with reverse comparisons.
     :return: np.array of size (num_systems, num_systems), where the upper triangle has been populated
        with p-values for the hypothesis that system[i] > system[j]
     """
@@ -113,12 +115,15 @@ def compute_pairwise_p_values(seg_scores, num_permutations=1000, seed: int = 4):
 
     # initialize p value matrix to NaN
     p_vals = np.empty((num_systems, num_systems,)) * np.nan
-    # populate upper triangle
+    # Compute each pair using the same permutations for both directions.
     for ii in range(num_systems):
         for jj in range(ii + 1, num_systems):
             null_delta = partial[:, ii] - partial[:, jj]  # shape: (num_permutations, )
             test_delta = sys_scores[ii] - sys_scores[jj]  # float
             p_vals[ii, jj] = np.sum(null_delta >= test_delta) / num_permutations
+            if both_directions:
+                # Ties count in both tails, so the reverse p-value need not be 1 - p.
+                p_vals[jj, ii] = np.sum(null_delta <= test_delta) / num_permutations
 
     return p_vals
 

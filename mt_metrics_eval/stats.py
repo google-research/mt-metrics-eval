@@ -692,7 +692,7 @@ def PairwiseConfidenceError(
     num_permutations: int = 1000,
     filter_nones: bool = False,
 ) -> tuple[float, ...]:
-  """Calculates pairwise confidence error (PCE)."""
+  """Returns 1-PCE averaged over both directions of each system pair."""
   if filter_nones:
     gold_scores, metric_scores = filter_gold_nones(
         gold_scores, metric_scores
@@ -704,12 +704,14 @@ def PairwiseConfidenceError(
   metric = _Reshape(metric_scores, num_sys, 'sys')
 
   gold_pvalues = pce.compute_pairwise_p_values(
-      gold, num_permutations=num_permutations
+      gold, num_permutations=num_permutations, both_directions=True
   )
   metric_pvalues = pce.compute_pairwise_p_values(
-      metric, num_permutations=num_permutations
+      metric, num_permutations=num_permutations, both_directions=True
   )
-  return (pce.compute_one_minus_pce(gold_pvalues, metric_pvalues),)
+  forward = pce.compute_one_minus_pce(gold_pvalues, metric_pvalues)
+  reverse = pce.compute_one_minus_pce(gold_pvalues.T, metric_pvalues.T)
+  return ((forward + reverse) / 2,)
 
 
 def _Reshape(vector, num_sys, average_by):
