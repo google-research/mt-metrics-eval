@@ -14,6 +14,9 @@
 # limitations under the License.
 """Tests for stats."""
 
+import itertools
+from unittest import mock
+
 from mt_metrics_eval import stats
 import numpy as np
 import scipy.stats
@@ -487,6 +490,22 @@ class PermutationSigDiffTest(unittest.TestCase):
   metric2 = [2, 1, 2, 6, 8, 8, 7, 6]
   corr1 = stats.Correlation(4, gold, metric1)
   corr2 = stats.Correlation(4, gold, metric2)
+
+  def testConstantMetricDoesNotEraseOtherMetric(self):
+    gold = [1, 2, 3]
+    constant = stats.Correlation(1, gold, [7, 7, 7])
+    perfect = stats.Correlation(1, gold, gold)
+    masks = [np.array(m) for m in itertools.product([0, 1], repeat=3)]
+    with mock.patch.object(np.random, 'binomial', side_effect=masks):
+      p, delta, _, draws = stats.PermutationSigDiff(
+          constant, perfect, pearson, k=len(masks))
+
+    # The middle score is zero for both after centering. Only the two
+    # masks retaining both endpoints reproduce the observed difference.
+    self.assertAlmostEqual(delta, 1.0)
+    self.assertAlmostEqual(p, 2 / 8)
+    self.assertAlmostEqual(draws[-1][0], 1.0)
+    self.assertEqual(draws[-1][1], 0.0)
 
   def testPearsonNoAvgNoEarlyStop(self):
     delta = (pearson(self.metric2, self.gold)[0] -

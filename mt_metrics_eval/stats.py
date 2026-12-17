@@ -823,8 +823,6 @@ def PermutationSigDiff(
     - list of resampled (metric2, metric1) correlation pairs
   """
   lens, gold, mscores1, mscores2 = _ReshapeAndFilter(corr1, corr2, average_by)
-  mscores1 = scipy.stats.zscore(mscores1)
-  mscores2 = scipy.stats.zscore(mscores2)
   starts = np.r_[0, np.cumsum(lens)]
   bounds = list(zip(starts[:-1], starts[1:]))
 
@@ -833,8 +831,19 @@ def PermutationSigDiff(
     preprocs = [KendallPreproc(gold[b: e]) for b, e in bounds]
   elif corr_fcn is KendallWithTiesOpt:
     gold = corr1.gold_scores
-    mscores1 = scipy.stats.zscore(corr1.metric_scores)
-    mscores2 = scipy.stats.zscore(corr2.metric_scores)
+    mscores1 = corr1.metric_scores
+    mscores2 = corr2.metric_scores
+
+  def _Standardize(scores):
+    # A constant metric has zero centered scores and no scale. Dividing by
+    # zero would propagate NaNs into both metrics even for unswapped scores.
+    scores = np.asarray(scores)
+    if scores.size and np.isfinite(scores[0]) and is_constant_array(scores):
+      return np.zeros_like(scores, dtype=float)
+    return scipy.stats.zscore(scores)
+
+  mscores1 = _Standardize(mscores1)
+  mscores2 = _Standardize(mscores2)
 
   def _Corr(mscores):
     with warnings.catch_warnings():
