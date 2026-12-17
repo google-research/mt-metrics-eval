@@ -725,7 +725,8 @@ def _Reshape(vector, num_sys, average_by):
 
 
 def _ReshapeAndFilter(
-    corr1: Correlation, corr2: Correlation, average_by: str
+    corr1: Correlation, corr2: Correlation, average_by: str,
+    min_group_size: int = 1,
 ) -> tuple[list[int], np.ndarray, np.ndarray, np.ndarray]:
   """Prepare candidate score vectors for paired significance tests.
 
@@ -738,6 +739,7 @@ def _ReshapeAndFilter(
     corr2: Correlation stats for metric2.
     average_by: Either 'sys', 'item' or 'none' to group by rows, columns, or
       neither.
+    min_group_size: Drop groups with fewer valid gold scores than this.
 
   Returns:
     Tuple containing:
@@ -758,7 +760,7 @@ def _ReshapeAndFilter(
   okay = gold != None  # pylint: disable=singleton-comparison
   for ok, g, s1, s2 in zip(okay, gold, scores1, scores2):
     num_elems = ok.sum()
-    if num_elems:
+    if num_elems >= min_group_size:
       lens.append(num_elems)
       gold_filt.extend(g[ok])
       scores1_filt.extend(s1[ok])
@@ -822,7 +824,11 @@ def PermutationSigDiff(
     - k_used: number of resampling runs actually performed
     - list of resampled (metric2, metric1) correlation pairs
   """
-  lens, gold, mscores1, mscores2 = _ReshapeAndFilter(corr1, corr2, average_by)
+  # Match AverageCorrelation: singletons cannot contribute to Pearson or
+  # Spearman. Exclude them before they affect normalization and resampling.
+  min_size = 2 if corr_fcn in (scipy.stats.pearsonr, scipy.stats.spearmanr) else 1
+  lens, gold, mscores1, mscores2 = _ReshapeAndFilter(
+      corr1, corr2, average_by, min_group_size=min_size)
   mscores1 = scipy.stats.zscore(mscores1)
   mscores2 = scipy.stats.zscore(mscores2)
   starts = np.r_[0, np.cumsum(lens)]
