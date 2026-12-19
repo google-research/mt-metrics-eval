@@ -18,6 +18,7 @@ from mt_metrics_eval import stats
 import numpy as np
 import scipy.stats
 import unittest
+import unittest.mock
 
 pearson = scipy.stats.pearsonr
 kendall = scipy.stats.kendalltau
@@ -608,6 +609,20 @@ class PairwisePermutationSigDiffTest(unittest.TestCase):
   metric2 = [1, 5, 4, 4, 4, 3, 2, 1]
   corr1 = stats.Correlation(4, gold, metric1)
   corr2 = stats.Correlation(4, gold, metric2)
+
+  def testEarlyStopWhenNoDrawReachesObservedDelta(self):
+    gold = [1, 2, 3]
+    worse = stats.Correlation(1, gold, [3, 2, 1])
+    better = stats.Correlation(1, gold, gold)
+    params = stats.PermutationSigDiffParams(block_size=2)
+    # Swap every pair, so the first block has no qualifying draws.
+    swaps = np.zeros((3, 3), dtype=int)
+    with unittest.mock.patch.object(np.random, 'binomial', return_value=swaps):
+      p, _, used, draws = stats.PairwisePermutationSigDiff(
+          worse, better, k=6, params=params, epsilon1=0, epsilon2=0)
+    self.assertEqual(p, 0)
+    self.assertEqual(used, 2)
+    self.assertEqual(len(draws), used)
 
   def testKendallVariantsAcc23(self):
     tau1 = self.corr1.KendallWithTiesOpt('item', 'acc23', sample_rate=1.0)[0]
