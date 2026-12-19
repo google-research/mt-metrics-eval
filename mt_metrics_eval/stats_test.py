@@ -488,6 +488,22 @@ class PermutationSigDiffTest(unittest.TestCase):
   corr1 = stats.Correlation(4, gold, metric1)
   corr2 = stats.Correlation(4, gold, metric2)
 
+  def testSkipSingletonGroupsAfterFiltering(self):
+    # Both the last row and the last column have just one gold score.
+    gold = [1, 2, 3, None]
+    corr1 = stats.Correlation(2, gold, [3, 2, 1, 0])
+    corr2 = stats.Correlation(2, gold, [1, 2, 3, 4])
+    for average_by in ('sys', 'item'):
+      for corr_fcn in (pearson, scipy.stats.spearmanr):
+        with self.subTest(average_by=average_by, corr_fcn=corr_fcn):
+          _, delta, _, draws = stats.PermutationSigDiff(
+              corr1, corr2, corr_fcn, average_by, k=4,
+              replace_nans_with_zeros=True)
+          # Only the complete group contributes, even with zero replacement.
+          self.assertAlmostEqual(delta, 2.0)
+          self.assertEqual(len(draws), 4)
+          self.assertTrue(np.isfinite(draws).all())
+
   def testPearsonNoAvgNoEarlyStop(self):
     delta = (pearson(self.metric2, self.gold)[0] -
              pearson(self.metric1, self.gold)[0])
