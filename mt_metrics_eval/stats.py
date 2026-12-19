@@ -981,10 +981,10 @@ def PairwisePermutationSigDiff(
     corrs.append((c2, c1))
     if c2 - c1 >= delta:
       large_delta_count += 1
-      if i % params.block_size == 0:
-        pval = large_delta_count / i
-        if pval < params.early_min or pval > params.early_max:
-          break
+    if i % params.block_size == 0:
+      pval = large_delta_count / i
+      if pval < params.early_min or pval > params.early_max:
+        break
   return large_delta_count / i, delta, i, corrs
 
 
